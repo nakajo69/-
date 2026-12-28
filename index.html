@@ -905,7 +905,7 @@
     }
 
     var openHTML = url
-      ? '<div class="open-row"><a class="open" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">인스타 열기</a>' +
+      ? '<div class="open-row"><a class="open" ' + igOpenAttrs(url) + '>인스타 열기</a>' +
         '<button type="button" class="copy-url" data-act="copyurl" data-id="' + esc(ev.id) + '">링크 복사</button></div>'
       : '';
 
@@ -948,6 +948,17 @@
       '<div class="acts">' + actsHTML + '</div>' +
       srcHTML +
       '</article>';
+  }
+
+  var IS_ANDROID = /Android/i.test(navigator.userAgent || '');
+  function igOpenAttrs(url) {
+    if (!url) return '';
+    if (IS_ANDROID && /^https?:\/\/(?:www\.)?instagram\.com\//i.test(url)) {
+      var noProto = url.replace(/^https?:\/\//i, '');
+      var intentUrl = 'intent://' + noProto + '#Intent;scheme=https;package=com.instagram.android;S.browser_fallback_url=' + encodeURIComponent(url) + ';end';
+      return 'href="' + esc(intentUrl) + '"';
+    }
+    return 'href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"';
   }
 
   function render() {
