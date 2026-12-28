@@ -602,6 +602,7 @@
     <input type="text" id="tagId" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@friend" />
     <p class="hint">댓글 초안의 친구 태그 자리에 들어가요. 입력한 아이디는 이 브라우저에만 저장되고 어디로도 보내지 않아요.</p>
   </section>
+  <div style="display:flex;gap:8px;margin:8px 0 6px;"><button type="button" id="topBackupBtn" style="flex:1;padding:10px 12px;border-radius:10px;border:none;background:#2563eb;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;">체크 백업 저장 (대시보드 전달용)</button></div>
 
   <section class="stats" aria-label="응모 현황">
     <div class="stat"><span class="n" id="c-todo">0</span><span class="l">남은 응모</span></div>
@@ -1230,6 +1231,8 @@
 
   var backupBtn = document.getElementById('backupBtn');
   if (backupBtn) backupBtn.addEventListener('click', doBackup);
+  var topBackupBtn = document.getElementById('topBackupBtn');
+  if (topBackupBtn) topBackupBtn.addEventListener('click', doBackup);
 
   var restoreFile = document.getElementById('restoreFile');
   if (restoreFile) {
