@@ -602,7 +602,8 @@
     <input type="text" id="tagId" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@friend" />
     <p class="hint">댓글 초안의 친구 태그 자리에 들어가요. 입력한 아이디는 이 브라우저에만 저장되고 어디로도 보내지 않아요.</p>
   </section>
-  <div style="display:flex;gap:8px;margin:8px 0 6px;"><button type="button" id="topBackupBtn" style="flex:1;padding:10px 12px;border-radius:10px;border:none;background:#2563eb;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;">체크 백업 저장 (대시보드 전달용)</button></div>
+  <div id="syncBadge" style="font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:#fef3c7;color:#92400e;display:inline-flex;align-items:center;gap:6px;margin:4px 0 6px;"><span>●</span><span>실시간 동기화 연결 중…</span></div>
+  <div style="display:flex;gap:8px;margin:2px 0 6px;"><button type="button" id="topBackupBtn" style="flex:1;padding:10px 12px;border-radius:10px;border:none;background:#2563eb;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;">체크 백업 저장 (대시보드 전달용)</button></div>
 
   <section class="stats" aria-label="응모 현황">
     <div class="stat"><span class="n" id="c-todo">0</span><span class="l">남은 응모</span></div>
@@ -783,12 +784,82 @@
     return DEFAULT_STATUSES[id] || '';
   }
 
-  function setStatus(id, v) {
-    memStatus[id] = v || '';
-    try {
-      localStorage.setItem('ig_status_' + id, v || 'none');
-    } catch (e) { /* storage blocked: keep in memory */ }
+  var memTimes = {};
+  try {
+    var rawT = localStorage.getItem('ig_status_times_v1');
+    if (rawT) memTimes = JSON.parse(rawT) || {};
+  } catch (e) { memTimes = {}; }
+  function saveTimes() {
+    try { localStorage.setItem('ig_status_times_v1', JSON.stringify(memTimes)); } catch (e) {}
   }
+
+  function setStatus(id, v, opts) {
+    var norm = v || '';
+    var ts = (opts && opts.ts) ? opts.ts : Date.now();
+    memStatus[id] = norm;
+    memTimes[id] = ts;
+    try {
+      localStorage.setItem('ig_status_' + id, norm || 'none');
+      saveTimes();
+    } catch (e) { /* storage blocked: keep in memory */ }
+    if (!(opts && opts.fromRemote) && window.__IG_PUSH_ONE) {
+      window.__IG_PUSH_ONE(id, norm || 'none', ts);
+    }
+  }
+
+  window.__IG_SYNC_BRIDGE = {
+    exportDiff: function(remoteStatuses) {
+      var patch = {};
+      var now = Date.now();
+      var localKeys = {};
+      try {
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf('ig_status_') === 0 && k !== 'ig_status_times_v1') {
+            var id = k.slice('ig_status_'.length);
+            localKeys[id] = localStorage.getItem(k);
+          }
+        }
+      } catch (e) {}
+      Object.keys(localKeys).forEach(function(id) {
+        var lv = localKeys[id];
+        if (!lv) return;
+        var rvObj = remoteStatuses && remoteStatuses[id];
+        var lt = memTimes[id] || 0;
+        if (!rvObj) {
+          patch[id] = { s: lv, t: lt || now };
+        } else if (lt > (rvObj.t || 0) && lv !== (rvObj.s || 'none')) {
+          patch[id] = { s: lv, t: lt };
+        }
+      });
+      return patch;
+    },
+    applyRemote: function(remoteStatuses) {
+      if (!remoteStatuses) return false;
+      var changed = false;
+      Object.keys(remoteStatuses).forEach(function(id) {
+        var item = remoteStatuses[id];
+        if (!item || typeof item !== 'object') return;
+        var rs = (item.s && item.s !== 'none') ? item.s : '';
+        var rt = Number(item.t || 0);
+        var lt = Number(memTimes[id] || 0);
+        var ls = memStatus[id] || '';
+        if (rt > lt || (!lt && rs !== ls)) {
+          memStatus[id] = rs;
+          memTimes[id] = rt || Date.now();
+          try {
+            localStorage.setItem('ig_status_' + id, rs || 'none');
+          } catch (e) {}
+          changed = true;
+        }
+      });
+      if (changed) {
+        saveTimes();
+        render();
+      }
+      return changed;
+    }
+  };
 
   function loadCustoms() {
     var out = [];
@@ -1371,6 +1442,87 @@
   render();
 
 })();
+</script>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import { getFirestore, doc, onSnapshot, setDoc } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAnKRZdfH5Li4CJmcNC27VmJj6YTNciMn8",
+  authDomain: "insta-board-sync.firebaseapp.com",
+  projectId: "insta-board-sync",
+  storageBucket: "insta-board-sync.firebasestorage.app",
+  messagingSenderId: "856282888266",
+  appId: "1:856282888266:web:47148ab16c37340102ceb3"
+};
+
+const badge = document.getElementById('syncBadge');
+function setBadge(bg, fg, label) {
+  if (!badge) return;
+  badge.style.background = bg;
+  badge.style.color = fg;
+  badge.innerHTML = '<span>●</span><span>' + label + '</span>';
+}
+
+try {
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  const mainRef = doc(db, 'insta_board', 'main');
+
+  let firstSnapDone = false;
+  let pendingQueue = {};
+  let flushTimer = null;
+
+  async function flushQueue() {
+    const keys = Object.keys(pendingQueue);
+    if (!keys.length) return;
+    const batch = pendingQueue;
+    pendingQueue = {};
+    try {
+      await setDoc(mainRef, { statuses: batch, updatedAt: Date.now() }, { merge: true });
+      setBadge('#dcfce7', '#166534', '폰↔PC 실시간 동기화 켜짐');
+    } catch (err) {
+      Object.assign(pendingQueue, batch);
+      setBadge('#fee2e2', '#991b1b', '동기화 재시도 대기');
+      console.warn('Firestore write failed', err);
+    }
+  }
+
+  window.__IG_PUSH_ONE = function(id, val, ts) {
+    pendingQueue[id] = { s: val || 'none', t: ts || Date.now() };
+    setBadge('#dbeafe', '#1e40af', '동기화 저장 중…');
+    if (flushTimer) clearTimeout(flushTimer);
+    flushTimer = setTimeout(flushQueue, 200);
+  };
+
+  await signInAnonymously(auth);
+
+  onSnapshot(mainRef, (snap) => {
+    const data = snap.exists() ? (snap.data() || {}) : {};
+    const remoteStatuses = data.statuses || {};
+    const bridge = window.__IG_SYNC_BRIDGE;
+    if (bridge) {
+      if (!firstSnapDone) {
+        firstSnapDone = true;
+        // Upload any local-only or newer checks from this device once
+        const diff = bridge.exportDiff(remoteStatuses);
+        if (Object.keys(diff).length > 0) {
+          setDoc(mainRef, { statuses: diff, updatedAt: Date.now() }, { merge: true }).catch(() => {});
+        }
+      }
+      bridge.applyRemote(remoteStatuses);
+    }
+    setBadge('#dcfce7', '#166534', '폰↔PC 실시간 동기화 켜짐');
+  }, (err) => {
+    setBadge('#fee2e2', '#991b1b', '동기화 오프라인 (로컬 저장됨)');
+    console.warn('Firestore snapshot error', err);
+  });
+} catch (e) {
+  setBadge('#fee2e2', '#991b1b', '동기화 연결 실패 (로컬 저장됨)');
+  console.warn('Firebase init error', e);
+}
 </script>
 </body>
 </html>
