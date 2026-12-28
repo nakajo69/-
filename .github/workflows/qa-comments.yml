@@ -1,0 +1,41 @@
+name: Insta Board Comment QA
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'index.html', 'scripts/upgrade_comments.py' ]
+  workflow_dispatch:
+
+jobs:
+  qa-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run strict comment QA & mismatch check
+        run: |
+          python3 - <<'PY'
+          import sys, json, re
+          sys.path.insert(0, 'scripts')
+          import upgrade_comments as uc
+          txt = open('index.html', encoding='utf-8').read()
+          m = re.search(r'(var\s+SEEDS\s*=\s*)(\[.*?\])(;\s*\n)', txt, re.S)
+          assert m, 'SEEDS not found'
+          seeds = json.loads(m.group(2))
+          fails = []
+          for ev in seeds:
+              c = str((ev.get('drafts') or [''])[0] or '')
+              iss = uc.audit_comment(ev, c)
+              if iss:
+                  fails.append((ev.get('id'), iss, ev.get('title','')[:35]))
+          print(f'QA CHECKED {len(seeds)} SEEDS | FAILURES: {len(fails)}')
+          for f in fails[:20]:
+              print('  FAIL:', f)
+          if fails:
+              sys.exit(1)
+          PY
+      - name: Check main JS syntax
+        run: |
+          node -e "const fs=require('fs'),t=fs.readFileSync('index.html','utf8'),s=t.indexOf('<script>'),e=t.indexOf('</script>',s); new Function(t.slice(s+8,e)); console.log('JS OK');"
