@@ -238,6 +238,15 @@ def audit_comment(ev: dict, comment: str) -> list:
         core = re.sub(r'^[①②③④⑤1-5]\s*(?:번\s*)?', '', ans).strip()
         if core and core not in comment and ans not in comment:
             issues.append("missing_answer")
+    req = " ".join([str(ev.get("title") or ""), str(ev.get("topic") or ""), " ".join(ev.get("conds") or [])])
+    if re.search(r"['\"]?참여\s*완료['\"]?\s*(?:댓글|작성|남기|남겨)|댓글에\s*['\"]?참여\s*완료", req) and not re.search(r'참여\s*완료', comment):
+        issues.append("missing_complete")
+    if re.search(r'친구\s*태그|친구\s*소환|지인\s*태그|@\s*태그|아이디\s*태그', req) and not re.search(r'@[\w.]+|\[친구태그\]', comment):
+        issues.append("missing_tag")
+    if re.search(r'축하\s*(?:댓글|메시지|한마디|인사)|축하한다고', req) and '축하' not in comment:
+        issues.append("missing_congrats")
+    if re.search(r'(?:새해|크리스마스|2027)?\s*소원\s*(?:댓글|남기|작성)', req) and not re.search(r'소원|건강|행복|바라|희망', comment):
+        issues.append("missing_wish")
     return issues
 
 def main():
@@ -258,7 +267,20 @@ def main():
             or not re.search(r'[\U0001F300-\U0001FAFF\u2600-\u27BF]', first)
         )
         if need_fix:
-            ev["drafts"] = [make_comment(ev)]
+            c = make_comment(ev) if (not first or bool(BOILER_RE.search(first)) or any(x in audit_comment(ev, first) for x in ("coffee_leak","book_leak","chicken_leak","dessert_leak","baby_leak","pet_leak","internal_note_leak","too_short"))) else first
+            req = " ".join([str(ev.get("title") or ""), str(ev.get("topic") or ""), " ".join(ev.get("conds") or [])])
+            iss = audit_comment(ev, c)
+            if "missing_complete" in iss:
+                c = "참여 완료! " + c
+            if "missing_congrats" in iss:
+                c = "진심으로 축하드려요! 🎉 " + c
+            if "missing_wish" in iss:
+                c = c.rstrip() + " 소원처럼 2027년에는 가족 모두 건강하고 웃는 일 가득했으면 좋겠어요! ✨"
+            if "missing_tag" in iss:
+                c = c.rstrip() + " @bagseongcheol74 같이 참여해요!"
+            if not re.search(r'[\U0001F300-\U0001FAFF\u2600-\u27BF]', c):
+                c = c.rstrip() + " ✨"
+            ev["drafts"] = [re.sub(r'\s+', ' ', c).strip()]
             fixed += 1
 
     # FINAL STRICT QA PASS across ALL 1,419 seeds
