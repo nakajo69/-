@@ -241,7 +241,8 @@ def audit_comment(ev: dict, comment: str) -> list:
     req = " ".join([str(ev.get("title") or ""), str(ev.get("topic") or ""), " ".join(ev.get("conds") or [])])
     if re.search(r"['\"]?참여\s*완료['\"]?\s*(?:댓글|작성|남기|남겨)|댓글에\s*['\"]?참여\s*완료", req) and not re.search(r'참여\s*완료', comment):
         issues.append("missing_complete")
-    if re.search(r'친구\s*태그|친구\s*소환|지인\s*태그|@\s*태그|아이디\s*태그', req) and not re.search(r'@[\w.]+|\[친구태그\]', comment):
+    _is_opt = bool(re.search(r'태그[^\n,/)]{0,8}(?:선택|확률\s*UP|우대|필수\s*아님)', req))
+    if not _is_opt and re.search(r'다른\s*사람|친구\s*태그|친구\s*소환|지인\s*태그|사람\s*태그|계정\s*태그|@\s*태그|아이디\s*태그|소환|태그', req) and not re.search(r'@[\w.]+|\[친구태그\]', comment):
         issues.append("missing_tag")
     if re.search(r'축하\s*(?:댓글|메시지|한마디|인사)|축하한다고', req) and '축하' not in comment:
         issues.append("missing_congrats")
