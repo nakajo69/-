@@ -248,6 +248,14 @@ def audit_comment(ev: dict, comment: str) -> list:
         issues.append("missing_congrats")
     if re.search(r'(?:새해|크리스마스|2027)?\s*소원\s*(?:댓글|남기|작성)', req) and not re.search(r'소원|건강|행복|바라|희망', comment):
         issues.append("missing_wish")
+    for _ht in re.findall(r'#[가-힣A-Za-z0-9_]+', req):
+        if _ht not in ('#EVENT', '#event', '#이벤트', '#팔로우', '#댓글', '#리그램', '#경품', '#증정') and _ht not in comment:
+            issues.append("missing_hashtag")
+            break
+    if re.search(r'연말\s*계획|새해\s*계획|내년\s*계획', req) and not re.search(r'계획|보내|다녀|만들|함께|챙기|목표', comment):
+        issues.append("missing_plan")
+    if re.search(r'기억에\s*남는|추억', req) and not re.search(r'기억|추억|순간|생각나', comment):
+        issues.append("missing_memory")
     return issues
 
 def main():
