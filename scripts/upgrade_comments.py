@@ -216,7 +216,7 @@ def make_comment(ev: dict) -> str:
         parts.append(f"{opener} {e1}")
 
     if tag:
-        parts.append(ENDINGS_TAG[hidx(key + "tg", len(ENDINGS_TAG))].format(tag="@bagseongcheol74") + f" {e2}")
+        parts.append(ENDINGS_TAG[hidx(key + "tg", len(ENDINGS_TAG))].format(tag="@bagseongceol2568") + f" {e2}")
     else:
         parts.append(ENDINGS_PLAIN[hidx(key + "pl", len(ENDINGS_PLAIN))] + f" {e2}")
 
@@ -286,7 +286,7 @@ def main():
             if "missing_wish" in iss:
                 c = c.rstrip() + " 소원처럼 2027년에는 가족 모두 건강하고 웃는 일 가득했으면 좋겠어요! ✨"
             if "missing_tag" in iss:
-                c = c.rstrip() + " @bagseongcheol74 같이 참여해요!"
+                c = c.rstrip() + " @bagseongceol2568 같이 참여해요!"
             if not re.search(r'[\U0001F300-\U0001FAFF\u2600-\u27BF]', c):
                 c = c.rstrip() + " ✨"
             ev["drafts"] = [re.sub(r'\s+', ' ', c).strip()]
