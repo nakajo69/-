@@ -955,7 +955,7 @@
     if (!url) return '';
     if (IS_ANDROID && /^https?:\/\/(?:www\.)?instagram\.com\//i.test(url)) {
       var noProto = url.replace(/^https?:\/\//i, '');
-      var intentUrl = 'intent://' + noProto + '#Intent;scheme=https;package=com.instagram.android;S.browser_fallback_url=' + encodeURIComponent(url) + ';end';
+      var intentUrl = 'intent://' + noProto + '#Intent;action=android.intent.action.VIEW;scheme=https;package=com.instagram.android;end';
       return 'href="' + esc(intentUrl) + '"';
     }
     return 'href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"';
